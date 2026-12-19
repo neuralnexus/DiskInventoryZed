@@ -3,7 +3,9 @@ set -euo pipefail
 
 readonly APP_NAME="DiskInventoryZed"
 readonly APP_BUNDLE="${APP_NAME}.app"
-readonly BINARY_PATH=".build/apple/Products/release/${APP_NAME}"
+# Ask SwiftPM for the output directory using the same architectures as build.sh.
+BIN_DIR="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)"
+readonly BINARY_PATH="${BIN_DIR}/${APP_NAME}"
 readonly SIGNING_IDENTITY="${SIGNING_IDENTITY:--}"
 
 if [ ! -f "$BINARY_PATH" ]; then
