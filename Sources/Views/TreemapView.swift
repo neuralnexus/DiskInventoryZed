@@ -43,7 +43,11 @@ struct TreemapView: View {
                         
                         // Determine opacity based on selection or search query
                         var opacity: Double = 1.0
-                        if let selectedExt = viewModel.selectedExtension {
+                        if let selectedCategory = viewModel.selectedCategory, viewModel.colorPalette == .cleanupGuidance {
+                            if treemapRect.category != selectedCategory {
+                                opacity = treemapRect.node.isDirectory ? 0.45 : 0.12
+                            }
+                        } else if let selectedExt = viewModel.selectedExtension {
                             let ext = treemapRect.node.extension?.lowercased() ?? ""
                             if treemapRect.node.isDirectory {
                                 opacity = 0.45
@@ -164,7 +168,7 @@ struct TreemapView: View {
         var result: [TreemapRect] = []
         result.reserveCapacity(min(4_096, maximumRectangles))
 
-        func appendChildren(of parent: FileNode, in parentRect: CGRect, depth: Int) {
+        func appendChildren(of parent: FileNode, in parentRect: CGRect, depth: Int, cursor: CleanupCursor?) {
             guard depth < maximumDepth,
                   result.count < maximumRectangles else {
                 return
@@ -199,10 +203,12 @@ struct TreemapView: View {
                     continue
                 }
 
+                let child = cursor?.child(layout.node)
                 result.append(TreemapRect(
                     node: layout.node,
                     rect: layout.rect,
-                    color: FileTypeColors.color(for: layout.node),
+                    color: viewModel.colorPalette.color(for: layout.node, category: child?.category),
+                    category: child?.category,
                     depth: depth
                 ))
 
@@ -220,11 +226,11 @@ struct TreemapView: View {
                     childRect.size.height -= 12
                 }
                 guard childRect.width > 2, childRect.height > 2 else { continue }
-                appendChildren(of: layout.node, in: childRect, depth: depth + 1)
+                appendChildren(of: layout.node, in: childRect, depth: depth + 1, cursor: child)
             }
         }
 
-        appendChildren(of: node, in: rect, depth: 0)
+        appendChildren(of: node, in: rect, depth: 0, cursor: viewModel.chartCursor(for: node))
         return result
     }
 
@@ -329,6 +335,7 @@ struct TreemapRect: Identifiable {
     let node: FileNode
     let rect: CGRect
     let color: Color
+    let category: CleanupCategory?
     let depth: Int
 }
 
@@ -384,6 +391,8 @@ struct TreemapTooltip: View {
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }
+
+            GuidanceDetails(node: rect.node)
         }
         .padding(8)
         .background(.ultraThinMaterial)
