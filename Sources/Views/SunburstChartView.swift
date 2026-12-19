@@ -53,7 +53,9 @@ struct SunburstChartView: View {
                         
                         // Set opacity based on highlighting or search query
                         var opacity: Double = 1.0
-                        if let selectedExt = viewModel.selectedExtension {
+                        if let selectedCategory = viewModel.selectedCategory, viewModel.colorPalette == .cleanupGuidance {
+                            if slice.category != selectedCategory { opacity = 0.15 }
+                        } else if let selectedExt = viewModel.selectedExtension {
                             let ext = slice.node.extension?.lowercased() ?? ""
                             if ext != selectedExt.lowercased() {
                                 opacity = 0.15
@@ -175,7 +177,7 @@ struct SunburstChartView: View {
         let ringWidth = 50.0
         let baseRadius = 45.0
         
-        func processNodeChildren(parent: FileNode, depth: Int, startAngle: Double, endAngle: Double) {
+        func processNodeChildren(parent: FileNode, depth: Int, startAngle: Double, endAngle: Double, cursor: CleanupCursor?) {
             guard depth < maxDepth else { return }
             
             // Only fetch filtered children matching search query or min size threshold
@@ -203,26 +205,28 @@ struct SunburstChartView: View {
                 
                 // Only draw visible slices (> 0.5 degrees)
                 if span > 0.5 {
+                    let childCursor = cursor?.child(child)
                     let slice = SunburstSlice(
                         node: child,
                         startAngle: currentAngle,
                         endAngle: nextAngle,
                         innerRadius: innerRadius,
                         outerRadius: outerRadius,
-                        color: FileTypeColors.color(for: child)
+                        color: viewModel.colorPalette.color(for: child, category: childCursor?.category),
+                        category: childCursor?.category
                     )
                     slices.append(slice)
                     
                     // Recurse into directory children
                     if child.isDirectory {
-                        processNodeChildren(parent: child, depth: depth + 1, startAngle: currentAngle, endAngle: nextAngle)
+                        processNodeChildren(parent: child, depth: depth + 1, startAngle: currentAngle, endAngle: nextAngle, cursor: childCursor)
                     }
                 }
                 currentAngle = nextAngle
             }
         }
         
-        processNodeChildren(parent: node, depth: 0, startAngle: 0.0, endAngle: 360.0)
+        processNodeChildren(parent: node, depth: 0, startAngle: 0.0, endAngle: 360.0, cursor: viewModel.chartCursor(for: node))
         return slices
     }
     
@@ -297,6 +301,7 @@ struct SunburstSlice: Identifiable {
     let innerRadius: Double
     let outerRadius: Double
     let color: Color
+    let category: CleanupCategory?
 }
 
 struct SunburstTooltip: View {
@@ -321,6 +326,8 @@ struct SunburstTooltip: View {
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }
+
+            GuidanceDetails(node: slice.node)
         }
         .padding(8)
         .background(.ultraThinMaterial)
